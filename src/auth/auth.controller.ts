@@ -1,26 +1,29 @@
 import { Controller, Get, Req, Res, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { Request, Response } from 'express'; // Express 객체 직접 제어
+import { Request, Response } from 'express';
+import { AuthService } from './auth.service';
 
 @Controller('auth')
 export class AuthController {
-  // 1. 로그인 시작 URL: http://localhost:3000/auth/login
+  constructor(private readonly authService: AuthService) {}
+
   @Get('login')
-  @UseGuards(AuthGuard('oidc')) // OidcStrategy를 실행시켜 구글로 리다이렉트
-  login() {
-    // 여기는 실행되지 않습니다. (Guard가 가로채서 구글로 보냄)
-  }
+  @UseGuards(AuthGuard('oidc'))
+  login() {}
 
-  // 2. 콜백 URL: http://localhost:3000/auth/callback
   @Get('callback')
-  @UseGuards(AuthGuard('oidc')) // 구글에서 받은 코드로 토큰 교환 및 검증 수행
+  @UseGuards(AuthGuard('oidc'))
   callback(@Req() req: Request, @Res() res: Response) {
-    // 여기까지 오면 인증 성공! req.user에 유저 정보가 들어있습니다.
+    // 1. OIDC 로그인 성공 (req.user에 User 엔티티 존재)
 
-    // 시니어 팁: 실제로는 여기서 JWT를 발급해서 쿠키에 굽습니다.
-    // 지금은 눈으로 확인하기 위해 유저 정보를 화면에 뿌려줍니다.
+    // 2. 우리 서비스 전용 JWT 토큰 발급
+    // (req.user 타입을 any로 캐스팅하는 건 Passport 타입 이슈 때문입니다)
+    const jwt = this.authService.login(req.user as any);
+
+    // 3. 토큰과 유저 정보를 함께 반환
     res.json({
       message: '로그인 성공!',
+      token: jwt,
       user: req.user,
     });
   }
